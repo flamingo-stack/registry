@@ -705,8 +705,18 @@ sync:
   # ---------------------------------------------------------------------------
   # Utilities
   # General-purpose base images and helper containers
-  # Includes: BusyBox, curl, Google Cloud SDK
+  # Includes: Alpine, BusyBox, curl, Google Cloud SDK
   # ---------------------------------------------------------------------------
+
+  # psql for the supabase db-bootstrap Cloud Run job; postgres images ship gosu, a Go binary scanners flag.
+  - source: docker.io/library/alpine
+    target: ${TARGET_REGISTRY}/alpine
+    type: repository
+    tags:
+      semverRange:
+        - ">=3.24.0"
+      allow:
+        - '^[0-9]+\.[0-9]+$'
 
   - source: docker.io/library/busybox
     target: ${TARGET_REGISTRY}/busybox
