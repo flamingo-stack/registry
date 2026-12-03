@@ -1,229 +1,150 @@
-# Testing Overview
+# Testing
 
-This document describes how to validate and test registry entries in the **Flamingo Registry**. Because the registry is a structured data catalog (not a compiled application), "testing" primarily means **schema validation, linting, and integrity checks**.
+## Overview
 
-## What We Test
+The `registry` repository (`flamingo-stack/registry`) is a lean, non-application repository: its core content is a declarative image-sync manifest, `regsync-config.yaml`, and the GitHub Actions workflows that operate on it. The repository graph records no runtime dependencies and no downstream consumers: it publishes no artifact that another repository pins, and no repository is recorded consuming it. This means "testing" here is almost entirely about **CI-enforced checks on configuration and workflow files**, not about unit or integration test suites for application code.
 
-The Flamingo Registry uses a multi-layer validation approach:
+> **Note:** The ecosystem index coverage for this repository is `partial`. An empty consumer or dependency list does not prove nothing depends on this repository; one repository in the organization is not currently visible in the graph.
 
-```mermaid
-graph TD
-    Commit["New Registry Entry\n(YAML / JSON file)"]
-    Syntax["Layer 1\nYAML Syntax Check\n(yamllint)"]
-    Schema["Layer 2\nSchema Validation\n(JSON Schema / YAML Schema)"]
-    Integrity["Layer 3\nIntegrity Checks\n(Duplicate names, URL format)"]
-    CI["Layer 4\nCI Pipeline\n(Automated on every PR)"]
-    Approved["Entry Approved\nfor Merge"]
+Because there is no `package.json`, no `pom.xml`, and no CLI/shell/Docker Compose bootstrap recorded for this repository, there is no conventional test runner (`npm test`, `mvn test`, `pytest`, `go test`) to document here. What exists instead is a set of **active code-review rules** that are mechanically applied to pull requests touching `regsync-config.yaml` and the workflow files under `.github/workflows/`. Treat these rules as the repository's test suite: they are the checks a change must pass before it is considered correct.
 
-    Commit --> Syntax
-    Syntax --> Schema
-    Schema --> Integrity
-    Integrity --> CI
-    CI --> Approved
-```
+## Test Structure And Organization
 
-| Test Layer | Tool | What It Checks |
+There is no `test/` or `tests/` directory in this repository's material. Instead, correctness is organized around two kinds of artifacts:
+
+| Artifact | What It Governs | Enforced By |
 |---|---|---|
-| **YAML Syntax** | `yamllint` | Valid YAML syntax, indentation, trailing spaces |
-| **Schema Validation** | JSON Schema validator | Required fields, correct types, valid enum values |
-| **Integrity Checks** | Shell scripts / grep | No duplicate entry names, valid URL formats |
-| **CI Pipeline** | GitHub Actions (or similar) | All of the above, run automatically on PRs |
+| `regsync-config.yaml` | Which upstream container images are mirrored to GHCR, at which tag ranges | `REGISTRY-00x` code-review rules |
+| `.github/workflows/regsync-images-to-ghcr.yml` | How and when the sync runs in CI | `REGISTRY-006` through `REGISTRY-010-2` rules |
+| `.github/workflows/lint.yml` | PR hygiene (title format, assignee) | GitHub Actions job `lint` |
+| `.github/workflows/code-documentation.yml` | The documentation pipeline's own stages | N/A (not application code) |
+| `.github/workflows/flamingo-code-review.yml` | The automated code-review pipeline itself | N/A (not application code) |
 
----
-
-## Running Tests Locally
-
-Always validate your entries locally before pushing a PR. This catches errors early and speeds up the review process.
-
-### Layer 1: YAML Syntax Validation
-
-```bash
-# Validate a single file
-yamllint catalog/services/my-service.yaml
-
-# Validate all catalog entries
-yamllint catalog/
-
-# Validate with verbose output
-yamllint -v catalog/
-```
-
-**Passing output (no issues):** The command exits silently with code 0.
-
-**Failing output example:**
+Because the repository's "logic" is a YAML manifest consumed by the `regsync` CLI, there is no business logic to unit-test in the traditional sense. The equivalent of writing a test here is writing or editing a `sync:` entry in `regsync-config.yaml` in a way that satisfies the review rules, and the equivalent of running tests is letting the automated code-review workflow evaluate your pull request.
 
 ```text
-catalog/services/my-service.yaml
-  5:3     error    wrong indentation: expected 4 but found 2  (indentation)
-  12:1    warning  missing document start "---"  (document-start)
+registry/
+├── .github/
+│   ├── workflows/
+│   │   ├── code-documentation.yml        # doc pipeline (stages 0-3)
+│   │   ├── flamingo-code-review.yml       # automated PR review
+│   │   ├── lint.yml                       # PR title / assignee checks
+│   │   └── regsync-images-to-ghcr.yml     # the image-sync job
+│   └── CODEOWNERS
+└── regsync-config.yaml                    # the sync manifest itself
 ```
 
-Fix any reported errors before proceeding.
+## Running Tests
 
-### Layer 2: Schema Validation
+### PR Title Lint
 
-If the repository includes a schema validation script:
+The closest thing to an always-on automated test in this repository is the `lint` job defined in `.github/workflows/lint.yml`. It runs on `pull_request` events (`opened`, `edited`, `reopened`, `synchronize`) and checks that the PR title matches the conventional-commit-style pattern:
 
-```bash
-# Check for available validation tooling
-ls Makefile justfile scripts/ 2>/dev/null
-
-# Run schema validation (adjust to the actual command in the repo)
-make validate
-# or
-./scripts/validate.sh
+```text
+^(feat|fix|perf|refactor|docs|test|build|ci|chore|style|revert)(\(.+\))?!?: .+$
 ```
 
-If no automated script is available, you can use `ajv-cli` (a JSON Schema validator) manually:
+For example, `fix(armor): exclude billing action` passes; a title without a recognized type prefix fails the job with an explicit error message. The job also auto-assigns the PR to its author when opened by a human user (`github.event.pull_request.user.type == 'User'`).
 
-```bash
-# Install ajv-cli
-npm install -g ajv-cli
+There is no local equivalent command to run this check before opening a PR beyond reading the regex yourself; the job calls `gh pr view ... --json title -q .title | grep -qE "..."` against the live PR title, so the fastest local approximation is running that same `grep -qE` pattern against your intended title.
 
-# Validate a YAML file against a schema (convert to JSON first)
-yq -o=json catalog/services/my-service.yaml > /tmp/my-service.json
-ajv validate -s schemas/service.schema.json -d /tmp/my-service.json
-```
+### Automated Code Review
 
-### Layer 3: Integrity Checks
+Every pull request is evaluated by `.github/workflows/flamingo-code-review.yml` ("🦩 Flamingo Code Review"). This is dispatched by the Flamingo hub and runs the organization's active review rules against the diff. For this repository those rules are concentrated on `regsync-config.yaml` and the workflow files (see "Coverage Requirements" below for the specific rule set). A reviewer can also explicitly request a pass by commenting `@flamingo-review` (or `@flamingo-review full` to re-read the whole cumulative diff) on an open pull request, or by adding the `flamingo-review` label.
 
-#### Check for Duplicate Entry Names
+There is no separate "run tests locally" step for this repository's own code, because the repository has no application runtime to execute. Validating a change to `regsync-config.yaml` means:
 
-```bash
-# Extract all entry names and find duplicates
-grep -rh "^  name:" catalog/ | sort | uniq -d
-```
+1. Confirming the YAML parses (any YAML-aware editor or `yamllint` works, though neither is wired into this repository's CI as a dedicated job in the material available).
+2. Confirming each new or changed `sync:` entry satisfies the structural rules described below.
+3. Opening the PR and letting `flamingo-code-review` and `lint` run.
 
-If this command produces output, there are duplicate names — resolve them before committing.
+### Image-Sync Job Itself
 
-#### Validate URL Format
+The `sync-images` job in `regsync-images-to-ghcr.yml` is the operational "integration test" of the manifest: it actually exercises `regsync-config.yaml` against the real upstream registries. It is **not** triggered on every push; it runs only on:
 
-```bash
-# Find all URLs in catalog entries
-grep -rh "https\?://" catalog/ | grep -oP "https?://[^\s'\"]+" | sort -u
-```
+- `schedule` (`cron: '0 2 * * 0'`, weekly)
+- `workflow_dispatch` (manual run)
 
-Review the list to ensure all URLs are:
-- Using HTTPS (not HTTP) where possible
-- Pointing to publicly accessible endpoints
-- Not containing embedded credentials or tokens
+The job's own `if:` condition restricts execution to exactly those two event types, per rule `REGISTRY-008`. Concretely, the job:
 
----
+1. Checks out the repository with `actions/checkout@v4`.
+2. Logs into `ghcr.io` with `docker/login-action@v3`.
+3. Installs `regsync` at a pinned version (`REGSYNC_VERSION: v0.10.0`) by downloading the `regsync-linux-amd64` release binary.
+4. Substitutes `${TARGET_REGISTRY}` into a **copy** of the manifest with `envsubst < regsync-config.yaml > regsync-config-tmp.yaml`.
+5. Runs `regsync once -c regsync-config-tmp.yaml`.
+
+If you want to validate a manifest change end-to-end before merging, the safest option recorded in this repository is to trigger this workflow manually via `workflow_dispatch` (for example from the GitHub Actions UI at `https://github.com/flamingo-stack/registry/actions`) rather than waiting for the weekly schedule.
 
 ## Writing New Tests
 
-As the registry grows, new validation rules may be added. When contributing a new check:
+Since this repository's "tests" are review rules applied to configuration, "writing a new test" in practice means one of two things: adding a new `sync:` entry that already conforms to the existing rules, or — if you are extending the workflow itself — keeping new workflow steps consistent with the security and reliability rules already enforced on `.github/workflows/regsync-images-to-ghcr.yml`.
 
-### Adding a Schema Constraint
+### Adding A New Image Sync Entry
 
-Edit the relevant schema file in `schemas/`. For example, to require a new field `spec.homepage`:
+When adding a new block to `regsync-config.yaml`, follow the established, rule-enforced shape:
 
-```json
-{
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "type": "object",
-  "required": ["apiVersion", "kind", "metadata", "spec"],
-  "properties": {
-    "spec": {
-      "type": "object",
-      "required": ["homepage"],
-      "properties": {
-        "homepage": {
-          "type": "string",
-          "format": "uri"
-        }
-      }
-    }
-  }
-}
+```yaml
+# =============================================================================
+# <Category Name>
+# <one-line description of what this group covers>
+# Includes: image-a, image-b
+# =============================================================================
+- source: docker.io/<org>/<image>
+  target: ${TARGET_REGISTRY}/<org>/<image>
+  type: repository
+  tags:
+    allow: '^v?[0-9]+\.[0-9]+\.[0-9]+(-alpine)?$'
+    semverRange: '>=X.Y.Z'
 ```
 
-After adding a schema constraint, update all existing entries in `catalog/` to comply with the new requirement.
+Checklist derived from the active rules on `regsync-config.yaml`:
 
-### Adding a Shell-Based Integrity Check
+- **`semverRange` floor is mandatory** (`REGISTRY-001`, `REGISTRY-001-2`): every sync block must declare a lower-bound `semverRange` (e.g. `>=1.2.0`) under `tags` or inside each `tagSets` item, unless the `allow` pattern is already tightly bounded (for example a single pinned snapshot tag). An entry that relies only on an `allow` regex with no floor pulls unbounded historical tags.
+- **`type: repository` only** (`REGISTRY-005`): tag-level sync types are not used, because they bypass the `semverRange`/`allow` filtering.
+- **`target` must stay prefixed with `${TARGET_REGISTRY}`** (`REGISTRY-004-2`): never hardcode a registry hostname like `ghcr.io/flamingo-stack` directly; the variable is injected at runtime by `envsubst` in the workflow.
+- **`target` must mirror the `source` path** (`REGISTRY-003`, `REGISTRY-005-2`): preserve the upstream org/image segment exactly, e.g. `docker.io/bitnamilegacy/kafka` → `${TARGET_REGISTRY}/bitnamilegacy/kafka`. Docker Hub official library images (no org prefix, e.g. `docker.io/library/postgres`) drop the `library/` segment on both sides: `${TARGET_REGISTRY}/postgres`.
+- **Bitnami images must come from `bitnamilegacy`, not `bitnami`** (`REGISTRY-010`): all Bitnami-origin sources use `docker.io/bitnamilegacy/<image>`.
+- **Alpine-variant blocks must only allow `-alpine` tags** (`REGISTRY-002`): don't mix Alpine and non-Alpine patterns in the same block.
+- **No bare `latest` in `allow` patterns** (`REGISTRY-002-2`) unless the entry carries an inline comment justifying the exception. Standard patterns are semver regexes (`[0-9]+\.[0-9]+\.[0-9]+`, `v[0-9]+\.[0-9]+\.[0-9]+`), optionally suffixed `-alpine` or `-debian-N-rN`.
+- **Every group needs a banner comment** (`REGISTRY-003-2`, `REGISTRY-004`): a `# ===...===` header, a category title, a one-line description, and an `# Includes:` line. Entries outside any banner are not permitted. Non-obvious configuration (e.g. an unusually tight `semverRange` to dodge rate limiting) should carry its own inline comment.
 
-If you're adding a new integrity check (e.g., enforcing a naming convention):
+### Changing The Sync Workflow
 
-```bash
-#!/usr/bin/env bash
-# scripts/check-naming.sh
-# Ensures all entry names use kebab-case
+If you touch `.github/workflows/regsync-images-to-ghcr.yml` itself, the following rules from the active catalog bind that file specifically:
 
-VIOLATIONS=$(grep -rh "^  name:" catalog/ | grep -vP "^  name: [a-z][a-z0-9-]+$")
+- `envsubst` output must go to a `-tmp.yaml` file before being handed to `regsync` (`REGISTRY-006`) — never substitute in place over `regsync-config.yaml`.
+- Any script downloaded at CI runtime from the Flamingo hub must go through the shared `download_and_verify` helper against the hub's manifest digest, never a hash pinned in the workflow YAML (`REGISTRY-006-2`).
+- The `regsync` binary version must be pinned through a step-level `env` block (`REGSYNC_VERSION: vX.Y.Z`), referenced as `${REGSYNC_VERSION}` — not hardcoded into the `curl` URL and never `latest` (`REGISTRY-007`).
+- The job's `if:` must keep execution limited to `workflow_dispatch` and `schedule` (`REGISTRY-008`).
+- Any `actions/checkout` step in a job that processes untrusted PR content must set `persist-credentials: false` (`REGISTRY-008-2`).
+- Jobs triggered by `pull_request` must gate on non-draft, non-bot, same-repo PRs simultaneously (`REGISTRY-009-2`).
+- Any workflow calling the Flamingo hub must validate and normalize `HUB_BASE_URL` as its first run step, failing loudly if empty and stripping a trailing slash (`REGISTRY-010-2`).
 
-if [ -n "$VIOLATIONS" ]; then
-  echo "ERROR: The following entries have invalid names (must be kebab-case):"
-  echo "$VIOLATIONS"
-  exit 1
-fi
+### Fork-Specific Edits
 
-echo "All entry names are valid."
+If a change to a file that originates from an upstream fork (the broad `**/*.go`, `**/*.yaml`, `**/*.tpl` glob under rule `FLEETMDM-001`, which also matches `regsync-config.yaml`) needs to diverge from upstream behavior, wrap the diverging lines in sentinel comments:
+
+```yaml
+# >>> OPENFRAME(<slug>): <why> — openframe/docs/<doc>.md
+...changed lines...
+# <<< OPENFRAME(<slug>)
 ```
 
-Make the script executable:
-
-```bash
-chmod +x scripts/check-naming.sh
-```
-
-Add it to your CI pipeline configuration.
-
----
-
-## CI Pipeline
-
-The Flamingo Registry uses a CI pipeline (e.g., GitHub Actions) to run all validation checks automatically on every pull request.
-
-### What the CI Pipeline Does
-
-```mermaid
-sequenceDiagram
-    participant PR as Pull Request
-    participant CI as CI Pipeline
-    participant Lint as YAML Lint
-    participant Schema as Schema Validator
-    participant Integrity as Integrity Checks
-    participant Review as Maintainer Review
-
-    PR->>CI: PR opened or updated
-    CI->>Lint: Run yamllint
-    Lint-->>CI: Pass or fail
-    CI->>Schema: Run schema validation
-    Schema-->>CI: Pass or fail
-    CI->>Integrity: Run integrity checks
-    Integrity-->>CI: Pass or fail
-    CI-->>PR: Report status (green / red)
-    PR->>Review: Maintainer reviews if CI passes
-```
-
-### CI Status
-
-- **Green (passing)**: All validation layers passed — the PR is ready for maintainer review
-- **Red (failing)**: One or more checks failed — the contributor must fix the issues before review
-
----
+This lets upstream syncs locate and re-apply fork-specific logic later.
 
 ## Coverage Requirements
 
-| Check | Requirement |
-|---|---|
-| YAML syntax validation | All files in `catalog/` must pass |
-| Schema validation | All entries must conform to their `kind` schema |
-| No duplicate names | Zero duplicates across the entire catalog |
-| URL format | All `spec.homepage` and `spec.documentation` fields must be valid URIs |
+This repository has no statement/branch coverage percentage target, because there is no test runner producing a coverage report in the material available (no `package.json`, no `pom.xml`, no CLI/shell/Docker Compose setup recorded). "Coverage" here means **rule coverage**: every change to `regsync-config.yaml` or the sync workflow is expected to satisfy the full set of active `REGISTRY-*` rules listed above, plus the broader `FLEETMDM-001` sentinel-comment rule where it applies.
 
----
+The active rule catalog for this repository currently totals 40 rules across several languages and scopes (YAML, Go, Java, TypeScript, C++, Rust, Terraform, Makefile, Shell) — most of those rules target other repositories' file patterns and simply do not match anything here; the ones that actually apply to `flamingo-stack/registry`'s own files are the `REGISTRY-*` series and the matching entries of `FLEETMDM-001` and `RENOVATE-003` shown above. Before merging a change:
 
-## Troubleshooting Common Validation Failures
+1. Confirm every new or edited `sync:` block includes a `semverRange` floor.
+2. Confirm `type: repository` is set.
+3. Confirm the `target` field keeps the `${TARGET_REGISTRY}` prefix and mirrors the `source` path.
+4. Confirm the group sits under a `# ===` banner with a description and `# Includes:` line.
+5. Confirm Bitnami sources use `bitnamilegacy`, not `bitnami`.
+6. Let `.github/workflows/lint.yml` validate the PR title, and let `.github/workflows/flamingo-code-review.yml` evaluate the diff against the rules above — treat a passing review as the acceptance bar for this repository, since there is no numeric coverage percentage to target.
 
-| Error | Likely Cause | Fix |
-|---|---|---|
-| `wrong indentation` | Tabs instead of spaces, or wrong indent size | Use 2-space indentation throughout |
-| `missing document start "---"` | YAML file doesn't start with `---` | Add `---` as the first line |
-| `required field missing` | Schema requires a field not present in the entry | Add the missing field |
-| `format: uri` violation | A URL field has an invalid format | Ensure the URL starts with `https://` |
-| `Duplicate name found` | Two entries share the same `metadata.name` | Rename one of the conflicting entries |
+If you are unsure whether a particular rule applies to a file you are about to touch, the organization's review tooling can be asked directly for the rules currently scoped to that path before you open the PR.
 
----
-
-> For the contribution workflow after tests pass, see [Contributing Guidelines](../contributing/guidelines.md).
+For broader repository setup and how this repository fits the documentation and review pipelines shared across the organization, see the [development overview](../README.md).

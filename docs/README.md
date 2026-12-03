@@ -1,75 +1,31 @@
-# Flamingo Registry — Documentation
+# Project Documentation
 
-Welcome to the documentation hub for the **Flamingo Registry**, the open-source service catalog and discovery hub for the [OpenFrame](https://openframe.ai) MSP platform ecosystem.
-
----
+Welcome to the documentation for **Registry** (`flamingo-stack/registry`), part of the [Flamingo](https://flamingo.run) ecosystem that powers [OpenFrame](https://openframe.ai).
 
 ## 📚 Table of Contents
 
-- [Getting Started](#-getting-started)
-- [Development](#-development)
-- [Quick Links](#-quick-links)
+### Getting Started
+- [Introduction](./getting-started/introduction.md) - Registry is a repository within the Flamingo ecosystem, the organization behind OpenFrame — the unified, AI-driven platform.
+- [Prerequisites](./getting-started/prerequisites.md) - Confirm Git is installed and the repository clones cleanly, plus everything else you need before working with the Registry repository.
 
----
+### Development
+- [Development](./development/README.md) - Entry point for everyone contributing code, configuration, or documentation to the Registry repository.
+- [Architecture](./development/architecture/README.md) - Notes on the repository graph coverage for Registry, including its recorded upstream dependencies and downstream consumers.
+- [Contributing Guidelines](./development/contributing/guidelines.md) - How to propose, format, and get a change reviewed in the `flamingo-stack/registry` repository.
+- [Security](./development/security/README.md) - How Registry mirrors and governs third-party container images into `ghcr.io/flamingo-stack/registry`.
+- [Development Environment Setup](./development/setup/environment.md) - How `flamingo-stack/registry` holds configuration that drives the image-mirroring pipeline (`regsync`).
+- [Testing](./development/testing/README.md) - How the lean, non-application `registry` repository validates its declarative image-sync manifest, `regsync-config`.
 
-## 🚀 Getting Started
+### Reference
+Reference documentation is being generated. Check back soon.
 
-New to the Flamingo Registry? Start here. These guides take you from zero to making your first registry contribution.
-
-| Guide | Description |
-|---|---|
-| [Introduction](./getting-started/introduction.md) | What the Flamingo Registry is, how it fits into OpenFrame, and who it's for |
-| [Prerequisites](./getting-started/prerequisites.md) | Required tools, accounts, and environment checks before you begin |
-| [Quick Start](./getting-started/quick-start.md) | Clone the repo, explore the catalog, and add your first entry in minutes |
-| [First Steps](./getting-started/first-steps.md) | Understand the structure, configure your editor, and connect with the community |
-
----
-
-## 🛠️ Development
-
-Everything you need to contribute, validate, and maintain the registry catalog.
-
-### Overview
-
-| Guide | Description |
-|---|---|
-| [Development Overview](./development/README.md) | Index of all development guides and who should read each one |
-| [Architecture Overview](./development/architecture/README.md) | How the registry is structured, the catalog data model, and how it integrates with the OpenFrame platform |
-
-### Setup
-
-| Guide | Description |
-|---|---|
-| [Environment Setup](./development/setup/environment.md) | IDE recommendations, required tools (yamllint, jq), and editor configuration |
-| [Local Development](./development/setup/local-development.md) | Cloning, working with catalog entries, validating changes, and branching workflow |
-
-### Standards and Process
-
-| Guide | Description |
-|---|---|
-| [Contributing Guidelines](./development/contributing/guidelines.md) | Naming conventions, branch strategy, commit message format, and the PR review process |
-| [Testing Overview](./development/testing/README.md) | Multi-layer validation approach: YAML lint, schema validation, integrity checks, and CI pipeline |
-| [Security Guidelines](./development/security/README.md) | Secrets management, access control, URL safety, and the security PR checklist |
-
----
+### Diagrams
+Architecture diagrams are being generated. Check back soon.
 
 ## 📖 Quick Links
-
-| Resource | Link |
-|---|---|
-| **Project README** | [../README.md](../README.md) |
-| **Contributing Guide** | [../CONTRIBUTING.md](../CONTRIBUTING.md) |
-| **GitHub Repository** | [https://github.com/flamingo-stack/registry](https://github.com/flamingo-stack/registry) |
-| **Open a Pull Request** | [https://github.com/flamingo-stack/registry/pulls](https://github.com/flamingo-stack/registry/pulls) |
-| **Releases** | [https://github.com/flamingo-stack/registry/releases](https://github.com/flamingo-stack/registry/releases) |
-| **OpenMSP Slack Community** | [https://www.openmsp.ai/](https://www.openmsp.ai/) |
-| **Flamingo Platform** | [https://flamingo.run](https://flamingo.run) |
-| **OpenFrame Platform** | [https://openframe.ai](https://openframe.ai) |
+- [Project README](../README.md) - Main project README
+- [Contributing](../CONTRIBUTING.md) - How to contribute
+- [License](../LICENSE.md) - License information
 
 ---
-
-> 💬 **Need help?** All support and discussion happens on the [OpenMSP Slack community](https://www.openmsp.ai/). We do not use GitHub Issues or GitHub Discussions.
-
----
-
-*Documentation generated by [🦩 Flamingo AI Technical Writer](https://flamingo.run)*
+*Documentation generated by [🦩 flamingo Code Documentation](https://flamingo.run)*

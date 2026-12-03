@@ -10,174 +10,102 @@
   <a href="LICENSE.md"><img alt="License" src="https://img.shields.io/badge/LICENSE-FLAMINGO%20AI%20Unified%20v1.0-%23FFC109?style=for-the-badge&labelColor=white"></a>
 </p>
 
-# Flamingo Registry
+# Registry
 
-The **Flamingo Registry** is the central catalog and discovery hub for services, integrations, and components within the [Flamingo](https://flamingo.run) / [OpenFrame](https://openframe.ai) ecosystem. It is an open-source, content-first repository that acts as the **source of truth** for discovering, versioning, and referencing the building blocks that power AI-driven MSP (Managed Service Provider) operations.
+Registry is a configuration-driven repository in the [Flamingo](https://flamingo.run) / [OpenFrame](https://openframe.ai) ecosystem. It mirrors third-party container images into the organization's own container registry using [`regsync`](https://github.com/regclient/regclient), driven by a single declarative manifest, `regsync-config.yaml`. There is no application code, CLI, or build toolchain here — the manifest *is* the product, consumed by a scheduled sync workflow that keeps mirrored images current in the target registry.
 
-Think of it as the **package index and service catalog** for the OpenFrame platform — a machine-readable, Git-native directory that every part of the platform reads from.
+The organization's repository graph currently records no published artifact for Registry and no upstream or downstream dependency on other repositories. Coverage of that graph is **partial** (one repository in the organization is not currently visible), so this should be read as the current indexing state rather than proof that nothing depends on it.
 
 ## Features
 
-- **Service Discovery** — Centralized lookup for all OpenFrame platform components, integrations, and reusable building blocks
-- **Version Catalog** — Tracks releases and compatibility metadata for every registered entry using semantic versioning
-- **Open Source** — Community-driven and extensible under the Flamingo Stack; contributions welcome via pull request
-- **AI-Ready** — Designed for direct consumption by Mingo AI (technician assistant) and Fae (client assistant)
-- **MSP-Native** — Built around Managed Service Provider workflows — PSA, RMM, monitoring, ticketing, and more
-- **Kubernetes-Style Resource Model** — Familiar `apiVersion / kind / metadata / spec` schema structure for platform engineers
-- **Schema Validation** — Every catalog entry is validated against a JSON/YAML schema, enforcing quality in CI before merge
-- **Auditable by Design** — Git-native, PR-based model provides a complete, reviewable change history for the catalog
+- **Declarative image mirroring.** A single YAML manifest (`regsync-config.yaml`) describes every third-party image to mirror, its allowed tag patterns, and its destination in the target registry.
+- **`regsync`-driven synchronization.** The actual pull/push work is delegated to `regsync` (from [regclient](https://github.com/regclient/regclient)), run on a schedule against the manifest.
+- **Environment-parameterized targets.** Every `target` entry is written against a `${TARGET_REGISTRY}` placeholder, expanded via `envsubst` before `regsync` runs, so no registry hostname is hardcoded into the manifest.
+- **Enforced manifest conventions.** Sync entries require `type: repository` and a `semverRange` floor, Alpine-variant images are restricted to `-alpine` tags, Bitnami-origin images are sourced from `docker.io/bitnamilegacy/`, and image groups are organized under banner comments — keeping the manifest predictable and reviewable.
+- **No extra toolchain required.** No `package.json`, `pom.xml`, Docker Compose stack, or bundled CLI — just Git, a YAML-aware editor, and (optionally) `regsync` and `envsubst` for local validation.
+
+## Technology Stack
+
+- **Configuration format:** YAML (`regsync-config.yaml`)
+- **Sync engine:** [`regsync`](https://github.com/regclient/regclient), reading the manifest and performing OCI image mirroring
+- **Variable expansion:** `envsubst` (GNU gettext), used to render `${TARGET_REGISTRY}` before `regsync` runs
+- **Version control:** Git, with pull requests as the review mechanism
 
 ## Architecture
 
-The Registry sits at the center of the OpenFrame service mesh — every component that participates in the platform is registered here.
+Registry sits inside the Flamingo/OpenFrame organization as a self-contained configuration repository rather than a library or running service. It has no recorded upstream dependencies and no repositories recorded as consuming it in the current graph snapshot (coverage: partial).
 
 ```mermaid
-graph TD
-    Contributors["Contributors\n(MSP Developers, Operators)"]
-    Registry["Flamingo Registry\n(flamingo-stack/registry)"]
-    Schemas["Schema Layer\n(Validation Rules)"]
-    Catalog["Catalog Layer\n(Services / Integrations / Components)"]
-    OpenFrame["OpenFrame Platform\n(Unified MSP Interface)"]
-    MingoAI["Mingo AI\n(Technician Assistant)"]
-    Fae["Fae\n(Client Assistant)"]
-    MSPTools["MSP Tools\n(PSA, RMM, Monitoring, etc.)"]
-
-    Contributors -->|"Pull Requests"| Registry
-    Registry --> Schemas
-    Registry --> Catalog
-    Catalog -->|"Service Discovery"| OpenFrame
-    OpenFrame --> MingoAI
-    OpenFrame --> Fae
-    OpenFrame --> MSPTools
-```
-
-### Catalog Structure
-
-The catalog is organized by entry type:
-
-| Directory | What It Contains |
-|---|---|
-| `catalog/services/` | OpenFrame platform service definitions |
-| `catalog/integrations/` | Third-party MSP tool integrations (PSA, RMM, monitoring, etc.) |
-| `catalog/components/` | Reusable platform building blocks and libraries |
-| `schemas/` | Validation schemas for all entry types |
-| `docs/` | Documentation for contributors and operators |
-
-### Entry Format
-
-Every catalog entry follows a Kubernetes-style resource definition:
-
-```yaml
-apiVersion: registry.flamingo.run/v1
-kind: Service | Integration | Component
-metadata:
-  name: my-integration          # kebab-case, globally unique
-  version: "1.0.0"              # semantic versioning
-  description: "Description"
-  labels:
-    category: psa               # psa, rmm, monitoring, security, etc.
-    vendor: acme-corp
-spec:
-  homepage: "https://vendor.example.com"
-  documentation: "https://docs.vendor.example.com"
-  maintainers:
-    - name: Your Name
-      contact: "https://www.openmsp.ai/"
+flowchart LR
+    Flamingo["Flamingo Platform"] --> OpenFrame["OpenFrame"]
+    OpenFrame --> Registry["Registry (this repository)"]
+    Registry --> RegsyncConfig["regsync-config.yaml"]
+    RegsyncConfig --> Regsync["regsync (regclient)"]
+    Regsync --> TargetRegistry["Target Container Registry"]
 ```
 
 ## Quick Start
 
-No build step required — the Registry is a content-first data repository.
+Registry has no build system of its own — working with it means editing and validating `regsync-config.yaml`.
 
-### Prerequisites
-
-| Tool | Purpose |
-|---|---|
-| **Git 2.x+** | Cloning and contributing |
-| **yamllint** | YAML syntax validation |
-| **jq** | JSON schema inspection |
-
-### 1. Clone the Repository
+1. **Clone the repository.**
 
 ```bash
 git clone https://github.com/flamingo-stack/registry.git
 cd registry
 ```
 
-### 2. Explore the Catalog
+2. **Confirm your tools are installed.**
 
 ```bash
-# List registered services
-ls catalog/services/
-
-# List integrations
-ls catalog/integrations/
-
-# Inspect an entry
-cat catalog/services/<entry-name>.yaml
+git --version
+envsubst --version
+regsync version
 ```
 
-### 3. Add a New Registry Entry
+3. **Validate the manifest is well-formed YAML.**
 
 ```bash
-# Copy an existing entry as a template
-cp catalog/integrations/example-integration.yaml catalog/integrations/my-integration.yaml
-
-# Edit with your details
-code catalog/integrations/my-integration.yaml
+python3 -c "import yaml, sys; yaml.safe_load(open('regsync-config.yaml'))" && echo "YAML is valid"
 ```
 
-### 4. Validate Your Entry
+4. **Render the manifest with your target registry and dry-run it.**
 
 ```bash
-# Check YAML syntax
-yamllint catalog/integrations/my-integration.yaml
-
-# Check for duplicate names
-grep -r "name: my-integration" catalog/
+export TARGET_REGISTRY="your-registry-host.example"
+envsubst < regsync-config.yaml > /tmp/regsync-config.rendered.yaml
+regsync check -c /tmp/regsync-config.rendered.yaml
 ```
 
-### 5. Commit and Open a Pull Request
-
-```bash
-git checkout -b feat/add-my-integration
-git add catalog/integrations/my-integration.yaml
-git commit -m "feat(integrations): add my-integration entry"
-git push origin feat/add-my-integration
-```
-
-Then open a Pull Request at [https://github.com/flamingo-stack/registry/pulls](https://github.com/flamingo-stack/registry/pulls).
-
-## Technology Stack
-
-| Layer | Technology |
-|---|---|
-| **Catalog format** | YAML (human-readable entries) |
-| **Schema format** | JSON Schema (machine-readable validation) |
-| **Version control** | Git / GitHub |
-| **Validation** | yamllint, JSON Schema validators |
-| **CI/CD** | GitHub Actions (automated validation on every PR) |
-| **Entry model** | Kubernetes-style resource definitions |
+Every sync entry must declare `type: repository` and a `semverRange` floor, and every `target` field must begin with the `${TARGET_REGISTRY}` placeholder rather than a hardcoded hostname. See the [Prerequisites](./docs/getting-started/prerequisites.md) guide for the full environment setup, required accounts, and manifest conventions before opening a pull request.
 
 ## Documentation
 
-📚 See the [Documentation](./docs/README.md) for comprehensive guides including getting started tutorials, development setup, architecture overview, security guidelines, and contributing workflows.
+📚 See the [Documentation](./docs/README.md) for comprehensive guides, including:
+
+- [Introduction](./docs/getting-started/introduction.md)
+- [Prerequisites](./docs/getting-started/prerequisites.md)
+- [Development Overview](./docs/development/README.md)
+- [Architecture](./docs/development/architecture/README.md)
+- [Contributing Guidelines](./docs/development/contributing/guidelines.md)
+- [Security](./docs/development/security/README.md)
+- [Environment Setup](./docs/development/setup/environment.md)
+- [Testing](./docs/development/testing/README.md)
+
+Reference and diagram documentation for this repository is being built. Check back soon.
 
 ## Community and Support
 
-All support and discussion happens on the **OpenMSP Slack community** — we do not use GitHub Issues or GitHub Discussions.
+Flamingo does not use GitHub Issues or GitHub Discussions. All questions, proposals, and coordination happen in the **OpenMSP Slack community**:
 
-- **OpenMSP Slack**: [https://www.openmsp.ai/](https://www.openmsp.ai/)
-- **Join the community**: [Slack invite link](https://join.slack.com/t/openmsp/shared_invite/zt-36bl7mx0h-3~U2nFH6nqHqoTPXMaHEHA)
-- **Flamingo Platform**: [https://flamingo.run](https://flamingo.run)
-- **OpenFrame Platform**: [https://openframe.ai](https://openframe.ai)
+- Community site: [openmsp.ai](https://www.openmsp.ai/)
+- Slack invite: [join the OpenMSP Slack](https://join.slack.com/t/openmsp/shared_invite/zt-36bl7mx0h-3~U2nFH6nqHqoTPXMaHEHA)
 
-## Contributing
+## License
 
-Contributions are welcome! See [CONTRIBUTING.md](./CONTRIBUTING.md) for the full contribution guide, including naming conventions, branch strategy, commit message format, and the PR review process.
+This repository is licensed under **The Flamingo AI Unified License v1.1** (© 2025 Flamingo AI, Inc. All rights reserved). See [LICENSE.md](./LICENSE.md) for complete terms, including copyleft obligations for forks and redistributions, restrictions on offering the software as a Commercial Managed Service, and licensing of bundled upstream components.
 
 ---
-
 <div align="center">
-  Built with 💛 by the <a href="https://www.flamingo.run/about"><b>Flamingo</b></a> team
+  Built with 💛 by the <a href="https://www.flamingo.run/about"><b>flamingo</b></a> team
 </div>
