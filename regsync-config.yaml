@@ -76,6 +76,16 @@ sync:
         - '[0-9]+-alpine'
         - '[0-9]+\.[0-9]+-alpine'
 
+  # Hub PostgREST pinned to hosted Supabase's major; v14 is on Docker Hub only (ghcr has v16+).
+  - source: docker.io/postgrest/postgrest
+    target: ${TARGET_REGISTRY}/postgrest/postgrest
+    type: repository
+    tags:
+      semverRange:
+        - ">=14.5.0"
+      allow:
+        - 'v[0-9]+\.[0-9]+'
+
   - source: docker.io/bitnamilegacy/redis
     target: ${TARGET_REGISTRY}/bitnamilegacy/redis
     type: repository
