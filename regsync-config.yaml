@@ -715,7 +715,7 @@ sync:
   # ---------------------------------------------------------------------------
   # Utilities
   # General-purpose base images and helper containers
-  # Includes: BusyBox, curl, Google Cloud SDK
+  # Includes: BusyBox, curl, ClamAV, Google Cloud SDK
   # ---------------------------------------------------------------------------
 
   - source: docker.io/library/busybox
@@ -734,6 +734,16 @@ sync:
     tags:
       semverRange:
         - ">=8.5.0"
+      allow:
+        - '[0-9]+\.[0-9]+\.[0-9]+'
+
+  # Tenant attachment scanner; upstream rebuilds each tag daily with fresh signatures baked in (not the _base tags).
+  - source: docker.io/clamav/clamav
+    target: ${TARGET_REGISTRY}/clamav/clamav
+    type: repository
+    tags:
+      semverRange:
+        - ">=1.5.5"
       allow:
         - '[0-9]+\.[0-9]+\.[0-9]+'
 
