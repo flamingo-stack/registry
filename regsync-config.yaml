@@ -980,6 +980,21 @@ sync:
         - '[0-9]+\.[0-9]+\.[0-9]+'
 
   # ---------------------------------------------------------------------------
+  # Kubernetes Infrastructure
+  # Helm charts for core K8s components
+  # Includes: External DNS
+  # ---------------------------------------------------------------------------
+
+  - source: registry.k8s.io/external-dns/charts/external-dns
+    target: ${TARGET_REGISTRY}/helm-charts/external-dns
+    type: repository
+    tags:
+      semverRange:
+        - ">=1.24.0"
+      allow:
+        - '[0-9]+\.[0-9]+\.[0-9]+'
+
+  # ---------------------------------------------------------------------------
   # Networking & Tunneling
   # Helm charts for secure tunneling and development tools
   # Includes: Telepresence
