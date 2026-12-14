@@ -66,6 +66,13 @@ sync:
       allow:
         - '[0-9]+\.[0-9]+\.[0-9]+'
 
+  - source: docker.io/percona/percona-server
+    target: ${TARGET_REGISTRY}/percona/percona-server
+    type: repository
+    tags:
+      allow:
+        - '8\.4\.(1[3-9]|[2-9][0-9]|[0-9]{3,})-[0-9]+\.[0-9]+'
+
   - source: docker.io/library/postgres
     target: ${TARGET_REGISTRY}/postgres
     type: repository
