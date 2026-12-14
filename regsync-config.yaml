@@ -839,8 +839,17 @@ sync:
   # ---------------------------------------------------------------------------
   # Monitoring & Observability
   # Helm charts for metrics, logging, and visualization stacks
-  # Includes: Grafana, Loki, Kube Prometheus Stack, exporters
+  # Includes: Alloy, Grafana, Loki, Kube Prometheus Stack, exporters
   # ---------------------------------------------------------------------------
+
+  - source: ghcr.io/grafana/helm-charts/alloy
+    target: ${TARGET_REGISTRY}/helm-charts/alloy
+    type: repository
+    tags:
+      semverRange:
+        - ">=1.16.0"
+      allow:
+        - '[0-9]+\.[0-9]+\.[0-9]+'
 
   - source: ghcr.io/grafana-community/helm-charts/grafana
     target: ${TARGET_REGISTRY}/helm-charts/grafana
