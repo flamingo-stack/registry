@@ -268,15 +268,14 @@ sync:
       allow:
         - '[0-9]+\.[0-9]+\.[0-9]+'
 
-  # Loki SimpleScalable gateway reverse proxy (chart `gateway.image` = 1.31.2-alpine)
-  # 3-part -alpine only (semverRange drops 2-part tags). Floor kept at 1.31.0 so the sync
-  # fetches only ~3 tags — avoids Docker Hub rate-limiting on nginx's huge tag list.
-  - source: docker.io/nginxinc/nginx-unprivileged
-    target: ${TARGET_REGISTRY}/nginxinc/nginx-unprivileged
+  # nginx for the loki and mimir gateways, client-feed and the clamav mirror; upstream moved from nginxinc/ to nginx/ after 1.31.7.
+  # The floor carries -alpine (a prerelease sorts below the bare tag) and stays near the latest to spare Docker Hub's rate limit.
+  - source: docker.io/nginx/nginx-unprivileged
+    target: ${TARGET_REGISTRY}/nginx/nginx-unprivileged
     type: repository
     tags:
       semverRange:
-        - ">=1.31.0"
+        - ">=1.31.11-alpine"
       allow:
         - '[0-9]+\.[0-9]+\.[0-9]+-alpine'
 
