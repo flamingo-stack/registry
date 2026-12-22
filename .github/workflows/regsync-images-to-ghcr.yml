@@ -5,9 +5,16 @@ permissions:
   packages: write
 
 on:
+  push:
+    branches: [main]
+    paths: [regsync-config.yaml]
   schedule:
     - cron: '0 2 * * 0'
   workflow_dispatch:
+
+# A merge during a running sync waits for it
+concurrency:
+  group: regsync
 
 env:
   REGISTRY: ghcr.io
@@ -21,8 +28,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     if: |
-      github.event_name == 'workflow_dispatch' || 
-      github.event_name == 'schedule'
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule' ||
+      github.event_name == 'push'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
