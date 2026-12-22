@@ -730,8 +730,17 @@ sync:
   # ---------------------------------------------------------------------------
   # Utilities
   # General-purpose base images and helper containers
-  # Includes: BusyBox, curl, ClamAV, Google Cloud SDK
+  # Includes: Alpine, BusyBox, curl, ClamAV, Google Cloud SDK
   # ---------------------------------------------------------------------------
+
+  - source: docker.io/library/alpine
+    target: ${TARGET_REGISTRY}/alpine
+    type: repository
+    tags:
+      semverRange:
+        - ">=3.20.0"
+      allow:
+        - '[0-9]+\.[0-9]+\.[0-9]+'
 
   - source: docker.io/library/busybox
     target: ${TARGET_REGISTRY}/busybox
