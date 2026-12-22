@@ -484,7 +484,7 @@ sync:
   # ---------------------------------------------------------------------------
   # GitOps & Continuous Delivery
   # Declarative deployment and automated release management tools
-  # Includes: Argo CD, Keel, Reloader
+  # Includes: Argo CD, GitHub Actions runner and controller, Keel, Reloader
   # ---------------------------------------------------------------------------
 
   - source: quay.io/argoproj/argocd
@@ -495,6 +495,24 @@ sync:
         - ">=3.0.12"
       allow:
         - 'v[0-9]+\.[0-9]+\.[0-9]+'
+
+  - source: ghcr.io/actions/actions-runner
+    target: ${TARGET_REGISTRY}/actions/actions-runner
+    type: repository
+    tags:
+      semverRange:
+        - ">=2.338.2"
+      allow:
+        - '[0-9]+\.[0-9]+\.[0-9]+'
+
+  - source: ghcr.io/actions/gha-runner-scale-set-controller
+    target: ${TARGET_REGISTRY}/actions/gha-runner-scale-set-controller
+    type: repository
+    tags:
+      semverRange:
+        - ">=0.14.2"
+      allow:
+        - '[0-9]+\.[0-9]+\.[0-9]+'
 
   - source: ghcr.io/keel-hq/keel
     target: ${TARGET_REGISTRY}/keelhq/keel
@@ -739,7 +757,7 @@ sync:
   # ---------------------------------------------------------------------------
   # Utilities
   # General-purpose base images and helper containers
-  # Includes: Alpine, BusyBox, curl, ClamAV, Google Cloud SDK
+  # Includes: Alpine, BusyBox, curl, ClamAV, Google Cloud SDK, Python
   # ---------------------------------------------------------------------------
 
   - source: docker.io/library/alpine
@@ -760,6 +778,15 @@ sync:
       allow:
         - '[0-9]+\.[0-9]+\.[0-9]+'
         - '^[0-9]+\.[0-9]+$'
+
+  - source: docker.io/library/python
+    target: ${TARGET_REGISTRY}/python
+    type: repository
+    tags:
+      semverRange:
+        - ">=3.12.0-slim"
+      allow:
+        - '[0-9]+\.[0-9]+\.[0-9]+-slim'
 
   - source: docker.io/curlimages/curl
     target: ${TARGET_REGISTRY}/curlimages/curl
