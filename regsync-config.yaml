@@ -631,6 +631,15 @@ sync:
       allow:
         - 'v[0-9]+\.[0-9]+\.[0-9]+'
 
+  - source: quay.io/jetstack/cert-manager-startupapicheck
+    target: ${TARGET_REGISTRY}/cert-manager/cert-manager-startupapicheck
+    type: repository
+    tags:
+      semverRange:
+        - ">=1.18.2"
+      allow:
+        - 'v[0-9]+\.[0-9]+\.[0-9]+'
+
   - source: quay.io/jetstack/cert-manager-webhook
     target: ${TARGET_REGISTRY}/cert-manager/cert-manager-webhook
     type: repository
