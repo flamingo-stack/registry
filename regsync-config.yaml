@@ -779,6 +779,7 @@ sync:
         - '[0-9]+\.[0-9]+\.[0-9]+'
         - '^[0-9]+\.[0-9]+$'
 
+  # The floor carries -slim because a prerelease sorts below the bare tag.
   - source: docker.io/library/python
     target: ${TARGET_REGISTRY}/python
     type: repository
